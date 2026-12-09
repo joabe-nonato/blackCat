@@ -1,0 +1,5 @@
+('executar',
+ 'executar',
+ [],
+ 'DATA',
+ [('executar\\executar.sql', 'executar\\executar.sql', 'DATA')])

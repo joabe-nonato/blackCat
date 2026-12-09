@@ -61,7 +61,7 @@ def gravar_texto(local, texto):
 # MÉTODO PADRÃO PARA GRAVAR (CRIA\EDITA) UM ARQUIVO TEXTO
 # Entrada:  Local (Recebe o local com o nome.tipo do arquivo)
 #           Texto (Conteúdo do arquivo)
-    with open(local, "w") as arquivo:
+    with open(local, "w", encoding='utf-8') as arquivo:
         arquivo.write(texto)
 
 
@@ -102,10 +102,11 @@ def leitor_de_arquivo(arquivo):
 # Retorno: texto (Conteúdo do arquivo)
     texto = ''
     try:
-        with open(arquivo) as conteudo:
+        # utf-8-sig remove o BOM (\ufeff) caso o arquivo tenha sido salvo com ele
+        with open(arquivo, encoding='utf-8-sig') as conteudo:
             texto = conteudo.read()
-            conteudo.close()
-    except:
+    except Exception as e:
+        print(f'Erro ao ler o arquivo "{arquivo}": {e}')
         return ''
     
     return texto
@@ -113,10 +114,11 @@ def leitor_de_arquivo(arquivo):
 def RecuperarScript(arquivo):
     texto = ''
     try:
-        with open(arquivo) as conteudo:
+        # utf-8-sig remove o BOM (\ufeff) caso o arquivo tenha sido salvo com ele
+        with open(arquivo, encoding='utf-8-sig') as conteudo:
             texto = conteudo.read()
-            conteudo.close()
-    except:
+    except Exception as e:
+        print(f'Erro ao ler o script "{arquivo}": {e}')
         return ''
     
     return texto
@@ -139,6 +141,8 @@ def leitor_arquivo_json(localarquivo, node):
 def Executar(database, strcon, comando):
 
     mensagem = ''
+    conexao = None
+    cursor = None
 
     try:
         conexao = pyodbc.connect(strcon)
@@ -152,50 +156,61 @@ def Executar(database, strcon, comando):
     except pyodbc.DatabaseError as e:
         mensagem += f'\r\n \r\nBASE: {database}\r\n Erro pyodbc.DatabaseError:\r\n{e}'
     except pyodbc.Error as e:
-        mensagem += f'\r\n \r\nBASE: {database}\r\n Erro:\r\n{e.args[1]}'    
+        mensagem += f'\r\n \r\nBASE: {database}\r\n Erro:\r\n{e}'    
         
     finally:                    
-        if 'The login failed. (4060)' not in mensagem:            
-            cursor.close()        
-            del cursor
-            conexao.close()
-        else:
+        if 'The login failed. (4060)' in mensagem:
             mensagem += f'\r\n \r\nATENÇÃO:\r\nNão existe a base {database} no servidor 67'
+        if cursor is not None:
+            cursor.close()
+        if conexao is not None:
+            conexao.close()
 
     return mensagem
 
 def executar_script(selecao):    
-    # ITEM SELECIONADO VALIDO
-    if len(selecao) > 0:       
+    try:
+        # ITEM SELECIONADO VALIDO
+        if len(selecao) > 0:       
 
-        arquivos = VerificarDiretorio('executar')
-        if len(arquivos) > 0:
-            arquivos.sort()
-        else:
-            print("Nenhum arquivo encontrado para execução.")
+            arquivos = VerificarDiretorio('executar')
+            if len(arquivos) > 0:
+                arquivos.sort()
+            else:
+                print("Nenhum arquivo encontrado para execução.")
 
-        # #carregar um array de scripts
-        for arquivo in arquivos:
-            #ler arquivo do diretório
-            caminho_arquivo = diretorio_arquivo('executar',arquivo)
+            # #carregar um array de scripts
+            for arquivo in arquivos:
+                try:
+                    #ler arquivo do diretório
+                    caminho_arquivo = diretorio_arquivo('executar',arquivo)
 
-            comando = RecuperarScript(caminho_arquivo)
+                    comando = RecuperarScript(caminho_arquivo)
+
+                    if comando.strip() == '':
+                        gravar_log_aplicacao(f'Arquivo "{arquivo}" está vazio ou não pôde ser lido. Execução ignorada.')
+                        continue
+
+                    for item in selecao:                                                
+                        mensagem_erro = Executar(item.base, item.conetar, comando)
+
+                        if mensagem_erro != "":
+                            gravar_log_aplicacao(f'Erro ao executar o arquivo "{arquivo}" no ambiente {item.ambiente} base: {item.base}{mensagem_erro}')
+                        else:
+                            gravar_log_aplicacao(f'{arquivo}: executado no ambiente {item.ambiente} base: {item.base}')
+
+                    #mover arquivo dara diretorio
+                    # mover = input(f'\n\rMover o arquivo "{arquivo}" para pasta de itens executados? (S/N)')
+                    # if mover.upper() == 'S':
+                    #     mover_arquivo_executado(arquivo)
+                except Exception as e:
+                    gravar_log_aplicacao(f'Erro no ambiente {item.ambiente} base: {item.base} - {type(e).__name__}: {e}')
+
             
-            for item in selecao:
-                gravar_log_aplicacao(f'Executando o arquivo "{arquivo}" no ambiente {item.ambiente} base: {item.base}')
-                
-                mensagem_erro = Executar(item.base, item.conetar, comando)
-
-                if mensagem_erro != "":
-                    gravar_log_aplicacao(f'Erro ao executar o arquivo "{arquivo}" no ambiente {item.ambiente} base: {item.base}')
-
-            #mover arquivo dara diretorio
-            mover = input(f'\n\rMover o arquivo "{arquivo}" para pasta de itens executados? (S/N)')
-            if mover.upper() == 'S':
-                mover_arquivo_executado(arquivo)
-        
-    else:
-        OpcaoInvalida()
+        else:
+            OpcaoInvalida()
+    except ValueError:
+        print("Error")
 
 def finalizar():
     gravar_log_aplicacao(nomeclatura["finalizando"])
@@ -235,7 +250,7 @@ def carregar_bases():
 
         bases = leitor_arquivo_json(config_path, "dados")
 
-        with open(bases["arquivo_bases"],"r") as arquivo:
+        with open(bases["arquivo_bases"],"r", encoding='utf-8') as arquivo:
             
             arquivo_csv = csv.reader(arquivo, delimiter=",")
 

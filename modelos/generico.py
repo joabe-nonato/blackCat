@@ -25,7 +25,7 @@ class Conexao:
         print(f'{"ambiente".ljust(5)}')
 
         for registro in cls.lista:
-            print(f'{registro.ambiente} Base: {registro.base} ')
+            print(f'{registro.ambiente} {registro.servidor} Base: {registro.base} ')
 
 
 

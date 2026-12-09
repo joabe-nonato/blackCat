@@ -1,0 +1,6 @@
+('configuracao',
+ 'configuracao',
+ [],
+ 'DATA',
+ [('configuracao\\alvo.txt', 'configuracao\\alvo.txt', 'DATA'),
+  ('configuracao\\config.json', 'configuracao\\config.json', 'DATA')])

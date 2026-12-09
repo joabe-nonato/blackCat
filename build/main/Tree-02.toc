@@ -1,0 +1,5 @@
+('fila',
+ 'fila',
+ [],
+ 'DATA',
+ [('fila\\tabelas_inovacao.sql', 'fila\\tabelas_inovacao.sql', 'DATA')])
